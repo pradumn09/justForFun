@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Camera preview & capture</title>
+  <style>
+    body { font-family: system-ui, Arial; padding: 12px; }
+    video, canvas { max-width:100%; border:1px solid #ccc; border-radius:8px; display:block; margin-bottom:8px; }
+    button { margin-right:8px; padding:8px 12px; }
+  </style>
+</head>
+<body>
+  <h2>Camera preview & capture (HTML + JS)</h2>
+
+  <video id="video" autoplay playsinline></video>
+
+  <div>
+    <button id="startBtn">Start Camera</button>
+    <button id="captureBtn" disabled>Capture Photo</button>
+    <a id="downloadLink" style="display:none">Download Photo</a>
+  </div>
+
+  <canvas id="canvas" style="display:none"></canvas>
+
+  <script>
+    const video = document.getElementById('video');
+    const startBtn = document.getElementById('startBtn');
+    const captureBtn = document.getElementById('captureBtn');
+    const canvas = document.getElementById('canvas');
+    const downloadLink = document.getElementById('downloadLink');
+    let stream = null;
+
+    startBtn.addEventListener('click', async () => {
+      try {
+        // request camera (prefer rear camera)
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        video.srcObject = stream;
+        captureBtn.disabled = false;
+      } catch (err) {
+        alert('Could not access camera: ' + err.message);
+      }
+    });
+
+    captureBtn.addEventListener('click', () => {
+      if (!stream) return;
+      const track = stream.getVideoTracks()[0];
+      const settings = track.getSettings();
+      const w = settings.width || video.videoWidth;
+      const h = settings.height || video.videoHeight;
+
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, w, h);
+
+      // show download link
+      canvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        downloadLink.href = url;
+        downloadLink.download = 'photo.jpg';
+        downloadLink.textContent = 'Download captured photo';
+        downloadLink.style.display = 'inline-block';
+      }, 'image/jpeg', 0.95);
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+    });
+  </script>
+</body>
+</html>
